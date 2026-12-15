@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import styled from 'styled-components'
 import {
   DEFAULT_LIMIT,
@@ -7,71 +8,86 @@ import {
   getApiErrorMessage,
   isCanceled,
 } from '../api/pokeApi'
-import PokemonCard from '../components/PokemonCard'
 import ErrorState from '../components/ErrorState'
+import PokemonCard from '../components/PokemonCard'
+import { FEATURED_POKEMON, HOME_DESCRIPTION } from '../seo/site'
+import { usePageMeta } from '../seo/usePageMeta'
+import { formatName } from '../utils/format'
 
-const Header = styled.header`
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 24px;
-  margin-bottom: 34px;
-`
-
-const HeadingBlock = styled.div`
-  max-width: 620px;
+// ArchWiki-style page header: small mono eyebrow, title and a 1px rule.
+const PageHeader = styled.header`
+  padding-bottom: 16px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid ${({ theme }) => theme.colors.border};
 `
 
 const Eyebrow = styled.span`
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 12px;
+  display: block;
+  margin-bottom: 6px;
   font-family: ${({ theme }) => theme.fonts.mono};
   font-size: 0.68rem;
-  font-weight: 600;
-  letter-spacing: 0.18em;
+  font-weight: 500;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: ${({ theme }) => theme.colors.accent};
-
-  &::before {
-    content: '';
-    width: 22px;
-    height: 1px;
-    background: ${({ theme }) => theme.colors.accent};
-  }
 `
 
 const Title = styled.h1`
-  font-size: clamp(2.2rem, 4.4vw, 3.2rem);
-  font-weight: 700;
+  font-size: clamp(2rem, 4vw, 2.5rem);
+  font-weight: 600;
+  letter-spacing: -0.03em;
   color: ${({ theme }) => theme.colors.text};
-
-  span {
-    color: ${({ theme }) => theme.colors.accent};
-  }
 `
 
 const Subtitle = styled.p`
-  margin-top: 12px;
-  max-width: 520px;
-  font-size: 0.95rem;
-  color: ${({ theme }) => theme.colors.textMuted};
+  max-width: 640px;
+  margin-top: 8px;
+  font-size: 0.96rem;
+  line-height: 1.7;
+  color: ${({ theme }) => theme.colors.textSecondary};
 `
 
-const Meta = styled.div`
+// Static internal links: rendered in the prerendered HTML as well, giving
+// crawlers and no-JS visitors a way into popular entries and the wiki.
+const Popular = styled.nav`
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
+  gap: 4px 12px;
+  margin-top: 16px;
+  font-size: 0.8rem;
 `
 
-const Count = styled.span`
+const PopularLabel = styled.span`
   font-family: ${({ theme }) => theme.fonts.mono};
-  font-size: 0.72rem;
-  letter-spacing: 0.06em;
-  color: ${({ theme }) => theme.colors.textDim};
+  font-size: 0.66rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: ${({ theme }) => theme.colors.textTertiary};
+`
+
+const PopularLink = styled(Link)`
+  color: ${({ theme }) => theme.colors.link};
+  border-bottom: 1px solid transparent;
+
+  &:hover {
+    border-bottom-color: ${({ theme }) => theme.colors.link};
+  }
+`
+
+const Toolbar = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+`
+
+const Count = styled.p`
+  font-size: 0.82rem;
+  color: ${({ theme }) => theme.colors.textSecondary};
 
   strong {
     color: ${({ theme }) => theme.colors.text};
@@ -79,65 +95,65 @@ const Count = styled.span`
   }
 `
 
-const Controls = styled.label`
-  display: inline-flex;
+const LimitControl = styled.div`
+  display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 10px 8px 16px;
-  border: 1px solid ${({ theme }) => theme.colors.border};
-  border-radius: ${({ theme }) => theme.radii.pill};
-  background: rgba(22, 30, 48, 0.7);
+  gap: 8px;
   font-size: 0.78rem;
-  color: ${({ theme }) => theme.colors.textMuted};
+  color: ${({ theme }) => theme.colors.textSecondary};
 `
 
-const Select = styled.select`
-  appearance: none;
-  padding: 6px 12px;
+const Segmented = styled.div`
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
   border: 1px solid ${({ theme }) => theme.colors.border};
-  border-radius: ${({ theme }) => theme.radii.pill};
-  background: ${({ theme }) => theme.colors.surfaceRaised};
-  color: ${({ theme }) => theme.colors.text};
+  border-radius: ${({ theme }) => theme.radii.md};
+  background: ${({ theme }) => theme.colors.bgSecondary};
+`
+
+const SegmentButton = styled.button`
+  padding: 4px 11px;
+  border: 1px solid transparent;
+  border-radius: ${({ theme }) => theme.radii.sm};
+  background: transparent;
+  color: ${({ theme }) => theme.colors.textSecondary};
   font-size: 0.78rem;
-  font-weight: 600;
-  cursor: pointer;
+  font-weight: 500;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 
   &:hover {
-    border-color: ${({ theme }) => theme.colors.accentStrong};
+    background: ${({ theme }) => theme.colors.surfaceHover};
+    color: ${({ theme }) => theme.colors.text};
+  }
+
+  &[aria-pressed='true'] {
+    background: ${({ theme }) => theme.colors.accentSoft};
+    border-color: ${({ theme }) => theme.colors.accentBorder};
+    color: ${({ theme }) => theme.colors.accent};
+    font-weight: 600;
   }
 `
 
 const Grid = styled.div`
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
-  gap: 18px;
+  grid-template-columns: repeat(auto-fill, minmax(186px, 1fr));
+  gap: 16px;
 `
 
-const SkeletonGrid = styled.div`
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
-  gap: 18px;
-`
-
+// Pulse-only skeleton: no gradient shimmer, matching the zero-gradient UI.
 const SkeletonCard = styled.div`
-  height: 262px;
-  border: 1px solid ${({ theme }) => theme.colors.border};
+  height: 256px;
+  border: 1px solid ${({ theme }) => theme.colors.borderSoft};
   border-radius: ${({ theme }) => theme.radii.lg};
-  background: linear-gradient(
-    100deg,
-    rgba(28, 37, 64, 0.55) 25%,
-    rgba(51, 65, 95, 0.5) 45%,
-    rgba(28, 37, 64, 0.55) 65%
-  );
-  background-size: 220% 100%;
-  animation: skeleton-shimmer 1.5s ease-in-out infinite;
+  background: ${({ theme }) => theme.colors.bgSecondary};
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
 
-  @keyframes skeleton-shimmer {
-    from {
-      background-position: 120% 0;
-    }
-    to {
-      background-position: -120% 0;
+  @keyframes skeleton-pulse {
+    50% {
+      opacity: 0.5;
     }
   }
 `
@@ -157,10 +173,18 @@ const VisuallyHidden = styled.span`
 const Empty = styled.p`
   padding: 48px 0;
   text-align: center;
-  color: ${({ theme }) => theme.colors.textMuted};
+  font-size: 0.9rem;
+  color: ${({ theme }) => theme.colors.textSecondary};
 `
 
 function HomePage() {
+  usePageMeta({
+    description: HOME_DESCRIPTION,
+    path: '/home',
+    pageType: 'CollectionPage',
+    aboutName: 'Pokémon National Pokédex',
+  })
+
   const [limit, setLimit] = useState(DEFAULT_LIMIT)
   const [items, setItems] = useState([])
   const [total, setTotal] = useState(0)
@@ -168,6 +192,8 @@ function HomePage() {
   const [error, setError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
 
+  // Load the index whenever the limit changes or the user retries. The cleanup
+  // aborts the request and flips `active` so late responses are ignored.
   useEffect(() => {
     const controller = new AbortController()
     let active = true
@@ -192,10 +218,13 @@ function HomePage() {
     }
   }, [limit, reloadKey])
 
-  const handleLimitChange = (event) => {
+  // Loading flags are set in event handlers so the effect body stays free of
+  // synchronous state updates (React 19 lint rule) and StrictMode-safe.
+  const handleLimitChange = (value) => {
+    if (value === limit) return
     setStatus('loading')
     setError('')
-    setLimit(Number(event.target.value))
+    setLimit(value)
   }
 
   const handleRetry = () => {
@@ -206,53 +235,61 @@ function HomePage() {
 
   return (
     <>
-      <Header>
-        <HeadingBlock>
-          <Eyebrow>National Dex</Eyebrow>
-          <Title>
-            Pokémon <span>Wiki</span>
-          </Title>
-          <Subtitle>
-            Browse the National Pokédex, then open any species for its stats,
-            abilities, moves and breeding data.
-          </Subtitle>
-        </HeadingBlock>
+      <PageHeader>
+        <Eyebrow>National Dex</Eyebrow>
+        <Title>Pokémon</Title>
+        <Subtitle>
+          Browse 1,300+ species from every generation of the National Pokédex.
+          Open any entry for base stats, abilities, moves, types and species
+          metadata.
+        </Subtitle>
+        <Popular aria-label="Popular entries">
+          <PopularLabel>Popular</PopularLabel>
+          {FEATURED_POKEMON.map((slug) => (
+            <PopularLink key={slug} to={`/pokemon/${slug}`}>
+              {formatName(slug)}
+            </PopularLink>
+          ))}
+          <PopularLink to="/wiki">Wiki &amp; API docs →</PopularLink>
+        </Popular>
+      </PageHeader>
 
-        <Meta>
-          <Count>
-            {status === 'success' ? (
-              <>
-                <strong>{items.length}</strong> of {total.toLocaleString()} species
-              </>
-            ) : (
-              'Loading species…'
-            )}
-          </Count>
-          <Controls htmlFor="limit">
-            Show
-            <Select
-              id="limit"
-              value={limit}
-              onChange={handleLimitChange}
-            >
-              {LIST_LIMITS.map((value) => (
-                <option key={value} value={value}>
-                  {value}
-                </option>
-              ))}
-            </Select>
-          </Controls>
-        </Meta>
-      </Header>
+      <Toolbar>
+        <Count>
+          {status === 'success' ? (
+            <>
+              <strong>{items.length}</strong> of {total.toLocaleString()} species
+            </>
+          ) : (
+            'Loading species…'
+          )}
+        </Count>
+
+        <LimitControl>
+          <span id="limit-label">Show</span>
+          <Segmented role="group" aria-labelledby="limit-label">
+            {LIST_LIMITS.map((value) => (
+              <SegmentButton
+                key={value}
+                type="button"
+                aria-pressed={limit === value}
+                onClick={() => handleLimitChange(value)}
+              >
+                {value}
+              </SegmentButton>
+            ))}
+          </Segmented>
+        </LimitControl>
+      </Toolbar>
 
       {status === 'loading' && (
         <>
           <VisuallyHidden role="status">Loading Pokémon list…</VisuallyHidden>
-          <SkeletonGrid aria-hidden="true">
+          <Grid aria-hidden="true">
             {Array.from({ length: 12 }, (_, index) => (
               <SkeletonCard key={index} />
             ))}
-          </SkeletonGrid>
+          </Grid>
         </>
       )}
 

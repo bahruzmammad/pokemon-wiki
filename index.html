@@ -2,23 +2,164 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <!-- Primary SEO -->
+    <title>Pokémon Wiki — Pokédex, Stats, Abilities &amp; Moves</title>
     <meta
       name="description"
-      content="A Pokémon wiki and Pokédex powered by PokéAPI — browse species, stats, abilities, moves and more."
+      content="ArchWiki-style Pokémon Pokédex and wiki: browse 1,300+ species with base stats, abilities, moves, types, species data and artwork from PokéAPI. Flat light and dark themes."
     />
-    <meta name="theme-color" content="#0b0f1a" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <meta
+      name="keywords"
+      content="Pokémon Wiki, Pokémon Pokédex, National Pokédex, PokéAPI, Pokémon stats, base stats, Pokémon abilities, Pokémon moves, Pokémon species, Pokémon types, Pokédex online, Bahruz Mammadov"
+    />
+    <meta name="author" content="Bahruz Mammadov" />
+    <meta
+      name="robots"
+      content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
+    />
+    <meta
+      name="googlebot"
+      content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
+    />
+    <meta name="bingbot" content="index, follow, max-image-preview:large" />
+    <link rel="canonical" href="https://pokemon-wiki-rho.vercel.app/home" />
+
+    <!-- Icons, manifest and browser chrome -->
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="application-name" content="Pokémon Wiki" />
+    <meta name="apple-mobile-web-app-title" content="Pokémon Wiki" />
+
+    <!-- Open Graph (Facebook, LinkedIn, Discord, Telegram and others) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Pokémon Wiki" />
+    <meta property="og:locale" content="en_US" />
+    <meta
+      property="og:title"
+      content="Pokémon Wiki — Pokédex, Stats, Abilities &amp; Moves"
+    />
+    <meta
+      property="og:description"
+      content="ArchWiki-style Pokémon Pokédex and wiki: browse 1,300+ species with base stats, abilities, moves, types, species data and artwork from PokéAPI. Flat light and dark themes."
+    />
+    <meta property="og:url" content="https://pokemon-wiki-rho.vercel.app/home" />
+    <meta
+      property="og:image"
+      content="https://pokemon-wiki-rho.vercel.app/og-image.png"
+    />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Pokémon Wiki — ArchWiki-style Pokédex built with React and PokéAPI"
+    />
+
+    <!-- Twitter / X card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="Pokémon Wiki — Pokédex, Stats, Abilities &amp; Moves"
+    />
+    <meta
+      name="twitter:description"
+      content="ArchWiki-style Pokémon Pokédex and wiki: browse 1,300+ species with base stats, abilities, moves, types, species data and artwork from PokéAPI. Flat light and dark themes."
+    />
+    <meta
+      name="twitter:image"
+      content="https://pokemon-wiki-rho.vercel.app/og-image.png"
+    />
+    <meta
+      name="twitter:image:alt"
+      content="Pokémon Wiki — ArchWiki-style Pokédex built with React and PokéAPI"
+    />
+
+    <!-- Performance: API/image origins and the self-hosted font -->
+    <link rel="preconnect" href="https://pokeapi.co" />
+    <link rel="preconnect" href="https://img.pokemondb.net" />
+    <link rel="preconnect" href="https://raw.githubusercontent.com" />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
-      rel="stylesheet"
+      rel="preload"
+      href="/fonts/inter-latin-wght-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
     />
-    <title>Pokédex · Pokémon Wiki</title>
+
+    <!-- Structured data (replaced per route during build-time prerender) -->
+    <script type="application/ld+json" id="page-jsonld">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://pokemon-wiki-rho.vercel.app/#website","url":"https://pokemon-wiki-rho.vercel.app/","name":"Pokémon Wiki","alternateName":["Pokémon Pokédex","PokeWiki","Pokemon Wiki"],"description":"ArchWiki-style Pokémon Pokédex and wiki: browse 1,300+ species with base stats, abilities, moves, types, species data and artwork from PokéAPI. Flat light and dark themes.","inLanguage":"en","publisher":{"@id":"https://pokemon-wiki-rho.vercel.app/#author"}},{"@type":"Person","@id":"https://pokemon-wiki-rho.vercel.app/#author","name":"Bahruz Mammadov","alternateName":"bahruzmammad","url":"https://bahruzmammad.github.io/","email":"bahruzmammadly@gmail.com","sameAs":["https://bahruzmammad.github.io/","https://github.com/bahruzmammad","https://www.linkedin.com/in/bahruzmammad"]},{"@type":"WebPage","@id":"https://pokemon-wiki-rho.vercel.app/home#webpage","url":"https://pokemon-wiki-rho.vercel.app/home","name":"Pokémon Wiki — Pokédex, Stats, Abilities & Moves","headline":"Pokémon Wiki — Pokédex, Stats, Abilities & Moves","description":"ArchWiki-style Pokémon Pokédex and wiki: browse 1,300+ species with base stats, abilities, moves, types, species data and artwork from PokéAPI. Flat light and dark themes.","inLanguage":"en","isPartOf":{"@id":"https://pokemon-wiki-rho.vercel.app/#website"},"author":{"@id":"https://pokemon-wiki-rho.vercel.app/#author"},"publisher":{"@id":"https://pokemon-wiki-rho.vercel.app/#author"},"primaryImageOfPage":{"@type":"ImageObject","url":"https://pokemon-wiki-rho.vercel.app/og-image.png","width":1200,"height":630,"caption":"Pokémon Wiki — ArchWiki-style Pokédex built with React and PokéAPI"}}]}</script>
+
+    <!-- Paint the correct background before the JS bundle loads -->
+    <style>
+      html {
+        background: #ffffff;
+        color-scheme: light;
+      }
+      html[data-theme='dark'] {
+        background: #0f1318;
+        color-scheme: dark;
+      }
+      body {
+        margin: 0;
+      }
+    </style>
+    <script>
+      // Apply the saved theme before first paint to avoid a light/dark flash.
+      ;(function () {
+        try {
+          var stored = localStorage.getItem('pokemon-wiki-theme')
+          var mode =
+            stored === 'dark' || stored === 'light' || stored === 'system'
+              ? stored
+              : 'system'
+          var resolved =
+            mode === 'system'
+              ? window.matchMedia('(prefers-color-scheme: dark)').matches
+                ? 'dark'
+                : 'light'
+              : mode
+          var root = document.documentElement
+          root.dataset.theme = resolved
+          root.style.colorScheme = resolved
+          var meta = document.querySelector('meta[name="theme-color"]')
+          if (meta) meta.setAttribute('content', resolved === 'dark' ? '#0f1318' : '#ffffff')
+        } catch (error) {
+          /* Storage or matchMedia unavailable: defaults to the light theme. */
+        }
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <div
+        style="
+          max-width: 720px;
+          margin: 48px auto;
+          padding: 0 20px;
+          font-family: system-ui, sans-serif;
+          line-height: 1.6;
+        "
+      >
+        <h1>Pokémon Wiki</h1>
+        <p>
+          JavaScript is required for the live Pokédex index and detail pages.
+          You can still read the documentation:
+        </p>
+        <ul>
+          <li><a href="/home">Pokédex index</a></li>
+          <li><a href="/wiki">Wiki &amp; API documentation</a></li>
+        </ul>
+      </div>
+    </noscript>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

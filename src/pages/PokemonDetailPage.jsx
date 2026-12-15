@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import styled from 'styled-components'
 import {
@@ -13,10 +13,11 @@ import {
 import ErrorState from '../components/ErrorState'
 import Loader from '../components/Loader'
 import Panel from '../components/Panel'
-import Pokeball from '../components/Pokeball'
 import PokemonImage from '../components/PokemonImage'
 import StatBar from '../components/StatBar'
 import TypeBadge from '../components/TypeBadge'
+import { buildPokemonMeta } from '../seo/site'
+import { usePageMeta } from '../seo/usePageMeta'
 import {
   capitalize,
   formatHeight,
@@ -31,184 +32,172 @@ const TopBar = styled.div`
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
-  margin-bottom: 22px;
+  gap: 10px;
+  margin-bottom: 24px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid ${({ theme }) => theme.colors.borderSoft};
 `
 
 const BackLink = styled(Link)`
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 9px 16px;
-  border: 1px solid ${({ theme }) => theme.colors.border};
-  border-radius: ${({ theme }) => theme.radii.pill};
-  background: rgba(22, 30, 48, 0.65);
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: ${({ theme }) => theme.colors.textMuted};
-  transition: color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+  gap: 6px;
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: ${({ theme }) => theme.colors.link};
 
   &:hover {
-    color: ${({ theme }) => theme.colors.accent};
-    border-color: ${({ theme }) => theme.colors.accentStrong};
-    transform: translateX(-3px);
+    text-decoration: underline;
   }
 `
 
 const Crumb = styled.span`
   font-family: ${({ theme }) => theme.fonts.mono};
   font-size: 0.68rem;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: ${({ theme }) => theme.colors.textDim};
+  color: ${({ theme }) => theme.colors.textTertiary};
 `
 
+// Hero: artwork sits on a flat light tile in both themes so the white-backed
+// JPG artwork never looks like a harsh cut-out on dark surfaces.
 const Hero = styled.section`
-  position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
   align-items: center;
-  gap: clamp(20px, 4vw, 48px);
-  margin-bottom: 22px;
-  padding: clamp(24px, 4vw, 44px);
-  border: 1px solid ${({ theme }) => theme.colors.border};
-  border-radius: 28px;
-  background:
-    radial-gradient(circle at 18% 12%, rgba(255, 203, 5, 0.1), transparent 42%),
-    linear-gradient(150deg, rgba(28, 37, 64, 0.78), rgba(16, 22, 37, 0.94));
-  box-shadow: ${({ theme }) => theme.shadows.card};
-  overflow: hidden;
-
-  &::before {
-    content: '';
-    position: absolute;
-    inset: 0 0 auto;
-    height: 3px;
-    background: linear-gradient(
-      90deg,
-      ${({ theme }) => theme.colors.red},
-      ${({ theme }) => theme.colors.accent},
-      transparent 82%
-    );
-    opacity: 0.85;
-  }
+  gap: clamp(24px, 4vw, 48px);
+  margin-bottom: 24px;
+  padding-bottom: 28px;
+  border-bottom: 1px solid ${({ theme }) => theme.colors.borderSoft};
 
   @media (max-width: 860px) {
     grid-template-columns: 1fr;
+    gap: 24px;
   }
 `
 
-const ArtWrap = styled.div`
-  position: relative;
+const ArtPanel = styled.div`
   display: grid;
   place-items: center;
-  min-height: clamp(230px, 28vw, 340px);
-`
-
-const Watermark = styled.div`
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%) rotate(-12deg);
-  opacity: 0.08;
-  pointer-events: none;
+  min-height: 300px;
+  padding: clamp(18px, 3vw, 28px);
+  border: 1px solid ${({ theme }) => theme.colors.borderSoft};
+  border-radius: ${({ theme }) => theme.radii.xl};
+  background: ${({ theme }) => theme.colors.artTile};
 `
 
 const HeroArt = styled(PokemonImage)`
-  position: relative;
-  z-index: 1;
   width: 100%;
-  max-width: 360px;
-  height: clamp(230px, 28vw, 340px);
+  max-width: 300px;
+  height: clamp(216px, 24vw, 300px);
   object-fit: contain;
-  filter: drop-shadow(0 26px 30px rgba(0, 0, 0, 0.5));
+  border-radius: ${({ theme }) => theme.radii.sm};
 `
 
 const HeroMeta = styled.div`
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  margin-bottom: 10px;
+  gap: 10px;
+  margin-bottom: 8px;
 `
 
 const Number = styled.span`
   font-family: ${({ theme }) => theme.fonts.mono};
   font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
+  font-weight: 600;
+  letter-spacing: 0.06em;
   color: ${({ theme }) => theme.colors.accent};
 `
 
 const Genus = styled.span`
-  padding-left: 12px;
-  border-left: 1px solid ${({ theme }) => theme.colors.borderStrong};
+  padding-left: 10px;
+  border-left: 1px solid ${({ theme }) => theme.colors.borderSoft};
   font-size: 0.68rem;
   font-weight: 600;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.07em;
   text-transform: uppercase;
-  color: ${({ theme }) => theme.colors.textDim};
+  color: ${({ theme }) => theme.colors.textTertiary};
 `
 
 const HeroName = styled.h1`
-  font-size: clamp(2.2rem, 5vw, 3.4rem);
-  font-weight: 700;
-  line-height: 1.02;
+  font-size: clamp(2.1rem, 4.8vw, 3rem);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
   color: ${({ theme }) => theme.colors.text};
 `
 
 const Types = styled.div`
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 16px;
+  gap: 6px;
+  margin-top: 14px;
 `
 
 const Flavor = styled.p`
   max-width: 560px;
-  margin-top: 18px;
-  font-size: 0.92rem;
+  margin-top: 16px;
+  font-size: 1rem;
   line-height: 1.75;
-  color: ${({ theme }) => theme.colors.textMuted};
+  color: ${({ theme }) => theme.colors.textSecondary};
 `
 
 const Facts = styled.dl`
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
   margin: 24px 0 0;
+  border-top: 1px solid ${({ theme }) => theme.colors.borderSoft};
+  border-bottom: 1px solid ${({ theme }) => theme.colors.borderSoft};
+
+  @media (max-width: 460px) {
+    grid-template-columns: 1fr;
+  }
 `
 
 const Fact = styled.div`
-  padding: 12px 14px;
-  border: 1px solid ${({ theme }) => theme.colors.border};
-  border-radius: 14px;
-  background: rgba(148, 163, 184, 0.05);
+  padding: 12px 14px 12px 0;
+
+  & + & {
+    padding-left: 14px;
+    border-left: 1px solid ${({ theme }) => theme.colors.borderSoft};
+  }
 
   dt {
-    font-size: 0.6rem;
-    font-weight: 600;
-    letter-spacing: 0.12em;
+    font-family: ${({ theme }) => theme.fonts.mono};
+    font-size: 0.64rem;
+    font-weight: 500;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
-    color: ${({ theme }) => theme.colors.textDim};
+    color: ${({ theme }) => theme.colors.textTertiary};
   }
 
   dd {
-    margin: 4px 0 0;
+    margin: 5px 0 0;
     font-family: ${({ theme }) => theme.fonts.display};
-    font-size: 1.02rem;
+    font-size: 1rem;
     font-weight: 600;
     color: ${({ theme }) => theme.colors.text};
+  }
+
+  @media (max-width: 460px) {
+    padding: 10px 0;
+
+    & + & {
+      padding-left: 0;
+      border-left: 0;
+      border-top: 1px solid ${({ theme }) => theme.colors.borderSoft};
+    }
   }
 `
 
 const DetailGrid = styled.div`
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
   align-items: start;
-  gap: 20px;
+  gap: 16px;
 
-  @media (max-width: 980px) {
+  @media (max-width: 1100px) {
     grid-template-columns: 1fr;
   }
 `
@@ -218,23 +207,22 @@ const TotalRow = styled.div`
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-top: 20px;
-  padding-top: 16px;
-  border-top: 1px solid ${({ theme }) => theme.colors.border};
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid ${({ theme }) => theme.colors.borderSoft};
   font-size: 0.8rem;
   font-weight: 600;
-  color: ${({ theme }) => theme.colors.textMuted};
+  color: ${({ theme }) => theme.colors.textSecondary};
 
   strong {
     font-family: ${({ theme }) => theme.fonts.mono};
-    color: ${({ theme }) => theme.colors.accent};
+    color: ${({ theme }) => theme.colors.text};
   }
 `
 
 const AbilityList = styled.ul`
   display: flex;
   flex-direction: column;
-  gap: 10px;
 `
 
 const AbilityRow = styled.li`
@@ -242,46 +230,54 @@ const AbilityRow = styled.li`
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 16px;
-  border: 1px solid ${({ theme }) => theme.colors.border};
-  border-radius: 14px;
-  background: rgba(148, 163, 184, 0.05);
+  padding: 11px 0;
+  border-bottom: 1px solid ${({ theme }) => theme.colors.borderSoft};
+
+  &:first-child {
+    padding-top: 2px;
+  }
+
+  &:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
 `
 
 const AbilityLeft = styled.span`
   display: inline-flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 `
 
 const AbilityIndex = styled.span`
   font-family: ${({ theme }) => theme.fonts.mono};
-  font-size: 0.66rem;
-  color: ${({ theme }) => theme.colors.textDim};
+  font-size: 0.7rem;
+  color: ${({ theme }) => theme.colors.textTertiary};
 `
 
 const AbilityName = styled.span`
-  font-size: 0.88rem;
-  font-weight: 600;
+  font-size: 0.9rem;
+  font-weight: 500;
   color: ${({ theme }) => theme.colors.text};
 `
 
 const HiddenTag = styled.span`
-  padding: 3px 10px;
-  border: 1px solid ${({ theme }) => theme.colors.accentStrong};
+  padding: 2px 8px;
+  border: 1px solid ${({ theme }) => theme.colors.accentBorder};
   border-radius: ${({ theme }) => theme.radii.pill};
   background: ${({ theme }) => theme.colors.accentSoft};
-  font-size: 0.62rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: ${({ theme }) => theme.colors.accent};
+  font-family: ${({ theme }) => theme.fonts.mono};
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 `
 
 const SpeciesGrid = styled.dl`
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 22px;
+  gap: 0 24px;
   margin: 0;
 
   @media (max-width: 520px) {
@@ -295,11 +291,11 @@ const SpeciesItem = styled.div`
   justify-content: space-between;
   gap: 12px;
   padding: 10px 0;
-  border-bottom: 1px dashed rgba(148, 163, 184, 0.14);
+  border-bottom: 1px solid ${({ theme }) => theme.colors.borderSoft};
 
   dt {
-    font-size: 0.76rem;
-    color: ${({ theme }) => theme.colors.textMuted};
+    font-size: 0.8rem;
+    color: ${({ theme }) => theme.colors.textSecondary};
   }
 
   dd {
@@ -312,57 +308,84 @@ const SpeciesItem = styled.div`
 `
 
 const Flag = styled.span`
-  padding: 3px 10px;
-  border-radius: ${({ theme }) => theme.radii.pill};
+  padding: 2px 9px;
   border: 1px solid
-    ${({ $positive }) =>
-      $positive ? 'rgba(52, 211, 153, 0.32)' : 'rgba(148, 163, 184, 0.16)'};
+    ${({ $positive, theme }) =>
+      $positive ? theme.colors.successBorder : theme.colors.borderSoft};
+  border-radius: ${({ theme }) => theme.radii.pill};
   background: ${({ $positive, theme }) =>
-    $positive ? theme.colors.successSoft : 'rgba(148, 163, 184, 0.08)'};
-  font-size: 0.68rem;
-  font-weight: 700;
+    $positive ? theme.colors.successSoft : theme.colors.bgSecondary};
   color: ${({ $positive, theme }) =>
-    $positive ? theme.colors.success : theme.colors.textDim};
+    $positive ? theme.colors.success : theme.colors.textSecondary};
+  font-size: 0.7rem;
+  font-weight: 600;
 `
 
 const MoveList = styled.ul`
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
-  gap: 8px;
-  max-height: 430px;
-  padding-right: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(126px, 1fr));
+  gap: 6px;
+  max-height: 420px;
+  padding-right: 4px;
   overflow-y: auto;
 `
 
 const MoveChip = styled.li`
-  padding: 8px 12px;
-  border: 1px solid ${({ theme }) => theme.colors.border};
-  border-radius: 10px;
-  background: rgba(148, 163, 184, 0.05);
-  font-size: 0.75rem;
-  color: ${({ theme }) => theme.colors.textMuted};
+  padding: 6px 10px;
+  border: 1px solid ${({ theme }) => theme.colors.borderSoft};
+  border-radius: ${({ theme }) => theme.radii.sm};
+  background: ${({ theme }) => theme.colors.bgSecondary};
+  color: ${({ theme }) => theme.colors.textSecondary};
+  font-size: 0.76rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+  transition: border-color 0.15s ease, color 0.15s ease;
 
   &:hover {
+    border-color: ${({ theme }) => theme.colors.accent};
     color: ${({ theme }) => theme.colors.text};
-    border-color: ${({ theme }) => theme.colors.accentStrong};
-    background: ${({ theme }) => theme.colors.accentSoft};
   }
 `
 
 const LoadingPanel = styled(Panel)`
-  min-height: 380px;
+  display: grid;
+  place-items: center;
+  min-height: 340px;
 `
 
-function PokemonDetailPage() {
-  const { name } = useParams()
-  const [result, setResult] = useState(null)
-  const [reloadKey, setReloadKey] = useState(0)
+// Shared breadcrumb row for the loading, error and loaded states.
+function Breadcrumb({ id }) {
+  return (
+    <TopBar>
+      <BackLink to="/home">← Back to Pokédex</BackLink>
+      <Crumb>{id ? `National Dex / ${id}` : 'National Dex'}</Crumb>
+    </TopBar>
+  )
+}
 
+function PokemonDetailPage({ initialResult }) {
+  const { name } = useParams()
+  // Prerendered entries pass their payload through `initialResult`; keying the
+  // state by route param still prevents stale content on client-side changes.
+  const [result, setResult] = useState(() =>
+    initialResult?.name === name ? initialResult : null,
+  )
+  const [reloadKey, setReloadKey] = useState(0)
+  // Consume the prerendered payload on the first mount only, so later visits
+  // to the same slug and explicit retries still fetch fresh data.
+  const skipInitialFetch = useRef(
+    Boolean(initialResult && initialResult.name === name),
+  )
+
+  // Fetch Pokémon + species in parallel. Aborting the controller cancels both
+  // requests on unmount or route change, and `active` blocks stale updates.
   useEffect(() => {
+    if (skipInitialFetch.current) {
+      skipInitialFetch.current = false
+      return undefined
+    }
+
     const controller = new AbortController()
     let active = true
 
@@ -386,16 +409,29 @@ function PokemonDetailPage() {
     window.scrollTo(0, 0)
   }, [name])
 
+  // Keying the result by route param prevents stale content flashing while the
+  // next Pokémon loads, without setting state synchronously inside the effect.
   const current = result?.name === name ? result : null
   const status = current ? (current.error ? 'error' : 'success') : 'loading'
+
+  // Route-level SEO: prefer the loaded species name so numeric URLs such as
+  // /pokemon/25 canonicalize to /pokemon/pikachu. Unknown entries are noindex.
+  const loadedPokemon = current?.data?.pokemon
+  const loadedSpecies = current?.data?.species
+  const displayName = formatName(loadedPokemon?.name ?? name ?? '')
+  usePageMeta({
+    ...buildPokemonMeta({
+      slug: loadedPokemon?.name ?? name ?? '',
+      displayName,
+      genus: loadedSpecies ? getGenus(loadedSpecies) : '',
+    }),
+    noindex: status === 'error',
+  })
 
   if (status === 'loading') {
     return (
       <>
-        <TopBar>
-          <BackLink to="/home">← Back to Pokédex</BackLink>
-          <Crumb>National Dex</Crumb>
-        </TopBar>
+        <Breadcrumb />
         <LoadingPanel>
           <Loader label={`Loading ${formatName(name)}…`} />
         </LoadingPanel>
@@ -406,10 +442,7 @@ function PokemonDetailPage() {
   if (status === 'error') {
     return (
       <>
-        <TopBar>
-          <BackLink to="/home">← Back to Pokédex</BackLink>
-          <Crumb>National Dex</Crumb>
-        </TopBar>
+        <Breadcrumb />
         <ErrorState
           title="Pokémon not found"
           message={current.error}
@@ -447,24 +480,19 @@ function PokemonDetailPage() {
 
   return (
     <>
-      <TopBar>
-        <BackLink to="/home">← Back to Pokédex</BackLink>
-        <Crumb>National Dex / {formatId(pokemon.id)}</Crumb>
-      </TopBar>
+      <Breadcrumb id={formatId(pokemon.id)} />
 
       <Hero>
-        <ArtWrap>
-          <Watermark aria-hidden="true">
-            <Pokeball size={330} />
-          </Watermark>
+        <ArtPanel>
           <HeroArt
             key={pokemon.id}
             src={getArtworkUrl(pokemon.name)}
             fallbackSrc={getFallbackArtworkUrl(pokemon.id)}
             alt={capitalize(pokemon.name)}
             loading="eager"
+            fetchPriority="high"
           />
-        </ArtWrap>
+        </ArtPanel>
 
         <div>
           <HeroMeta>

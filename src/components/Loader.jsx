@@ -1,20 +1,24 @@
 import styled from 'styled-components'
-import Pokeball from './Pokeball'
 
 const Wrapper = styled.div`
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 18px;
-  padding: 80px 24px;
-  color: ${({ theme }) => theme.colors.textMuted};
-  font-size: 0.9rem;
+  gap: 14px;
+  padding: 72px 24px;
+  color: ${({ theme }) => theme.colors.textSecondary};
+  font-size: 0.875rem;
 `
 
-const Ball = styled(Pokeball)`
-  animation: loader-spin 1.8s linear infinite;
-  filter: drop-shadow(0 0 20px rgba(255, 203, 5, 0.35));
+// Flat ring spinner: a 1px-based border with one accent edge, no gradients.
+const Spinner = styled.span`
+  width: 26px;
+  height: 26px;
+  border: 2px solid ${({ theme }) => theme.colors.borderSoft};
+  border-top-color: ${({ theme }) => theme.colors.accent};
+  border-radius: 50%;
+  animation: loader-spin 0.8s linear infinite;
 
   @keyframes loader-spin {
     to {
@@ -26,7 +30,7 @@ const Ball = styled(Pokeball)`
 function Loader({ label = 'Loading Pokémon…' }) {
   return (
     <Wrapper role="status" aria-live="polite">
-      <Ball size={54} />
+      <Spinner aria-hidden="true" />
       <span>{label}</span>
     </Wrapper>
   )

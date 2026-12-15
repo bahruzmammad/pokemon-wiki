@@ -1,0 +1,6 @@
+# Pokémon Wiki — https://pokemon-wiki-rho.vercel.app
+# Allow every crawler to index the Pokédex index, wiki and Pokémon entries.
+User-agent: *
+Allow: /
+
+Sitemap: https://pokemon-wiki-rho.vercel.app/sitemap.xml

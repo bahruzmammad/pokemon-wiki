@@ -4,12 +4,10 @@ import { defineConfig } from 'vite'
 
 // https://vite.dev/config/
 export default defineConfig({
-  devtools: {
-    // Remove this `apply` property to enable devtools for build as well
-    apply: 'serve',
+  plugins: [react(), babel({ presets: [reactCompilerPreset()] })],
+  ssr: {
+    // Bundle styled-components into the SSR build: when externalized, its CJS
+    // default export interops incorrectly under Node's ESM loader.
+    noExternal: ['styled-components'],
   },
-  plugins: [
-    react(),
-    babel({ presets: [reactCompilerPreset()] })
-  ],
 })
