@@ -40,7 +40,7 @@ Browse the National Pokédex, open any species for base stats, abilities, moves 
 
 The visual language is that of a technical wiki rather than a marketing site:
 
-- **Typography** — self-hosted **Inter Variable** (Latin subset, 48 KB WOFF2, `font-display: swap`, GIS OFL license in `public/fonts/`) with a system sans-serif fallback stack for prose and headings; a system monospace stack (SF Mono, ui-monospace, Menlo, Consolas) for routes, API endpoints, field names, IDs, numeric stat values and section eyebrows. No third-party font requests are made.
+- **Typography** — self-hosted **Inter Variable** (Latin subset, 48 KB WOFF2, `font-display: swap`, SIL OFL license in `public/fonts/`) with a system sans-serif fallback stack for prose and headings; a system monospace stack (SF Mono, ui-monospace, Menlo, Consolas) for routes, API endpoints, field names, IDs, numeric stat values and section eyebrows. No third-party font requests are made.
 - **Surfaces** — solid fills only. Inline code is a small bordered chip; tables have a shaded header row and hairline row separators; callouts are neutral boxes with a 3px colored left rule and an `i` / `!` marker.
 - **Zero gradients** — there is no `linear-gradient`, `radial-gradient` or `conic-gradient` anywhere in the UI, including the loading states. The index skeleton pulses opacity, the detail loader is a flat ring spinner, and stat bars and hover states are solid colors.
 - **Artwork frame** — both palettes use a light artwork tile (`artTile`) so the white-backed Pokémon Database JPG illustrations keep a clean, deliberate frame in dark mode too.
@@ -219,7 +219,23 @@ pokemon/
 │       ├── wiki-light.png
 │       └── wiki-mobile-dark.png
 ├── public/
-│   └── favicon.svg               # Flat Pokéball favicon
+│   ├── fonts/
+│   │   ├── Inter-LICENSE.txt     # SIL Open Font License
+│   │   └── inter-latin-wght-normal.woff2
+│   ├── apple-touch-icon.png      # 180×180
+│   ├── favicon-16x16.png
+│   ├── favicon-32x32.png
+│   ├── favicon.ico
+│   ├── favicon.svg               # Flat Pokéball favicon
+│   ├── icon-192.png
+│   ├── icon-512.png
+│   ├── og-image.png              # 1200×630 Open Graph / Twitter card
+│   ├── robots.txt                # Crawler rules + sitemap URL
+│   ├── site.webmanifest          # PWA manifest
+│   └── sitemap.xml               # Generated prebuild (1,353 URLs)
+├── scripts/
+│   ├── generate-sitemap.mjs      # Fetches PokéAPI list, writes public/sitemap.xml
+│   └── prerender.mjs             # Static HTML + per-route head/JSON-LD for Vercel
 ├── src/
 │   ├── api/
 │   │   └── pokeApi.js            # Axios client, list/detail fetchers, error helpers
@@ -232,32 +248,39 @@ pokemon/
 │   │   ├── Panel.jsx             # Bordered section panel for detail pages
 │   │   ├── Pokeball.jsx          # Inline SVG mark (placeholder, 404, brand)
 │   │   ├── PokemonCard.jsx       # Index card: number, framed art, name
-│   │   ├── PokemonImage.jsx      # onError fallback chain for artwork
+│   │   ├── PokemonImage.jsx      # onError fallback chain, async decoding
 │   │   ├── Sidebar.jsx           # Navigation, theme switcher, author footer
 │   │   ├── StatBar.jsx           # Flat stat bar + numeric value
 │   │   ├── ThemeIcon.jsx         # Monitor / moon / sun icons
-│   │   └── TypeBadge.jsx         # Type label with colored dot
+│   │   ├── TypeBadge.jsx         # Type label with colored dot
+│   │   └── VercelObservability.jsx # Web Analytics + Speed Insights route tracking
 │   ├── context/
 │   │   ├── AppThemeProvider.jsx  # system/dark/light state, localStorage, matchMedia
 │   │   └── themeContext.js       # useThemeMode hook + context
 │   ├── data/
 │   │   └── author.js             # Author identity, links and copyright string
 │   ├── pages/
-│   │   ├── HomePage.jsx          # /home index with limit control
+│   │   ├── HomePage.jsx          # /home index with limit control + popular links
 │   │   ├── NotFoundPage.jsx      # 404 view
-│   │   ├── PokemonDetailPage.jsx # /pokemon/:name detail view
+│   │   ├── PokemonDetailPage.jsx # /pokemon/:name detail view (+ prerender prefetch)
 │   │   └── WikiPage.jsx          # /wiki documentation
+│   ├── seo/
+│   │   ├── site.js               # Shared SEO constants, meta + JSON-LD builders
+│   │   └── usePageMeta.js        # Runtime head/canonical/JSON-LD route hook
 │   ├── utils/
 │   │   └── format.js             # Name, ID, height/weight, stat formatting
 │   ├── App.jsx                   # Layout shell + routes + footer
-│   ├── GlobalStyle.js            # createGlobalStyle reading theme tokens
-│   ├── main.jsx                  # Entry: AppThemeProvider, GlobalStyle, BrowserRouter
+│   ├── entry-server.jsx          # Build-time SSR renderer
+│   ├── GlobalStyle.js            # createGlobalStyle + @font-face reading theme tokens
+│   ├── main.jsx                  # Entry: theme provider, router, embedded prefetch
 │   └── theme.js                  # Light/dark palettes, fonts, radii, layout, storage key
 ├── .gitignore
+├── .vercelignore                 # Keeps docs/dist out of CLI uploads
 ├── bun.lock
 ├── eslint.config.js
-├── index.html                    # HTML shell, Inter font, meta tags
+├── index.html                    # SEO head, JSON-LD, theme boot, font preload
 ├── package.json
+├── vercel.json                   # Clean URLs, rewrite, cache + security headers
 ├── vite.config.js
 └── README.md
 ```
@@ -278,32 +301,67 @@ bun run dev
 bun run lint
 
 # 4. Create the production build in dist/
+#    (sitemap → client bundle → SSR bundle → static prerender)
 bun run build
 
-# 5. Preview the production build locally
+# 5. Regenerate only the sitemap (optional)
+bun run sitemap
+
+# 6. Preview the built SPA locally
 bun run preview
 #    → http://localhost:4173
 ```
 
 With npm, the equivalent commands are `npm install`, `npm run dev`, `npm run lint`, `npm run build` and `npm run preview`.
 
+> `bun run build` contacts PokéAPI to refresh the sitemap and prerender the 62 curated Pokémon entries. If the API is briefly unreachable, the build still succeeds (it reuses the existing sitemap and skips failed entries).
+
 ### Verify the build
 
 ```bash
-bun run lint && bun run build && bun run preview
+bun run lint && bun run build
 ```
 
-Then open the preview URL and check:
+`vite preview` serves the SPA from `dist/index.html`, which is fine for checking the app UI, but it does not reproduce Vercel's `cleanUrls`, rewrite or 404 rules. To inspect the prerendered HTML and routing exactly as deployed, run `bun run deploy:preview` and open the preview URL (or `curl` the files in `dist/`).
+
+Checklist:
 
 - `/` redirects to `/home`; 100 cards render by default and switching to 250 or 500 reloads the grid.
 - The sidebar switcher toggles **System**, **Dark** and **Light**; the choice persists across reloads, and **System** follows an OS light/dark change without reloading.
-- `/pokemon/bulbasaur` shows the artwork, types, flavor text, Base Stats with numeric values, Abilities (including hidden), Species Info and Moves.
+- `/pokemon/bulbasaur` shows the artwork, types, flavor text, Base Stats with numeric values, Abilities (including hidden), Species Info and Moves; its raw HTML already contains the title, canonical and panels, and the embedded payload prevents an API refetch.
+- `/pokemon/25` loads through the fallback rewrite, renders Pikachu and canonicalizes to `/pokemon/pikachu`.
 - `/wiki` shows all seven sections, reference tables, callouts, code blocks and a working table of contents.
+- Unknown routes return a real HTTP 404 with `noindex`, and unknown Pokémon names switch to `noindex` in the browser.
+- `/robots.txt` and `/sitemap.xml` are served, `/og-image.png` is 1200×630, and Vercel Analytics + Speed Insights scripts load in production.
 - `© 2026 Bahruz Mammadov` and the four author links appear in the sidebar footer, the global footer and the `/wiki` reference section.
 
-### Static hosting
+### Deploying to Vercel
 
-Because the app uses `BrowserRouter`, configure the host to rewrite unknown paths to `index.html` (SPA history fallback). The production bundle is emitted to `dist/`.
+The project is linked to Vercel (`bahruzmammad/pokemon-wiki`) and connected to the GitHub repository's `main` branch, so pushes auto-deploy to production at **https://pokemon-wiki-rho.vercel.app**. Manual commands (the `vercel` CLI is a devDependency, so `bun run` uses it directly):
+
+```bash
+bunx vercel whoami             # confirm auth
+bun run vercel:link            # once: link this directory to pokemon-wiki (.vercel/ is gitignored)
+bun run deploy:preview         # vercel --yes        → preview deployment
+bun run deploy                 # vercel --prod --yes → production deployment
+
+# Enable Web Analytics for the project (already done for pokemon-wiki)
+bunx vercel project web-analytics enable pokemon-wiki --yes
+```
+
+[`vercel.json`](vercel.json) configures:
+
+- `framework: vite`, `installCommand: bun install`, `buildCommand: bun run build`, `outputDirectory: dist`.
+- `cleanUrls: true` and `trailingSlash: false` — `home.html` serves at `/home`, `pokemon/bulbasaur.html` at `/pokemon/bulbasaur`, and `.html` requests 308 to the clean URL.
+- Rewrite `/pokemon/:path* → /detail` for the ~1,290 non-prerendered entries; static prerendered files take precedence over the rewrite.
+- `dist/404.html` for unmatched routes with an HTTP 404 status.
+- Headers: one-year immutable caching for `/assets/*` and `/fonts/*`, 7-day stale-while-revalidate for `/og-image.png`, `X-Robots-Tag: noindex` on direct `/detail` requests, and `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options` and `Permissions-Policy` on all responses.
+
+[`.vercelignore`](.vercelignore) keeps `docs/`, `dist/` and `dist-ssr/` out of CLI uploads (the build runs on Vercel). Linking also creates `.env.local` (containing a local `VERCEL_OIDC_TOKEN`), which is already covered by `.gitignore`.
+
+### Other static hosts
+
+The app uses `BrowserRouter`, so on hosts other than Vercel configure a history fallback to `/index.html` (or to `/detail` for `/pokemon/*`), serve `home.html`, `wiki.html`, `404.html` and `pokemon/*.html` as static files, and keep the `.html` extensions or add clean-URL rewriting. The production bundle is emitted to `dist/`.
 
 ## Author & copyright
 
@@ -343,3 +401,13 @@ git push -u origin main
 ```
 
 Authenticate the GitHub CLI once with `gh auth login` if `gh auth status` reports that you are not logged in.
+
+Useful repo metadata update after the first push:
+
+```bash
+gh repo edit bahruzmammad/pokemon-wiki \
+  --description "ArchWiki-style Pokémon Wiki and Pokédex — React 19 + Vite 8, prerendered SEO, Vercel Analytics & Speed Insights" \
+  --homepage "https://pokemon-wiki-rho.vercel.app" \
+  --add-topic pokemon --add-topic pokedex --add-topic react --add-topic vite \
+  --add-topic pokeapi --add-topic wiki --add-topic seo
+```
