@@ -131,15 +131,15 @@ Crawlers and link unfurlers receive complete HTML without executing JavaScript. 
 | 3. SSR bundle | `vite build --ssr src/entry-server.jsx --outDir dist-ssr` | Node renderer (`dist-ssr/entry-server.js`) using `renderToString`, `StaticRouter` and styled-components `ServerStyleSheet`. |
 | 4. Static prerender | `node scripts/prerender.mjs` | Route-specific HTML files with inlined SSR markup, critical styles, head tags and JSON-LD. |
 
-Prerendered output (served with `cleanUrls: true`):
+Prerendered output (`cleanUrls` is intentionally off on Vercel so the Google verification `.html` file returns HTTP 200; clean URLs are real extensionless copies written alongside each `.html` file):
 
 | File | URL | Notes |
 | --- | --- | --- |
 | `dist/index.html` | `/` | Client-side redirect to `/home`; canonical points to `/home`. |
-| `dist/home.html` | `/home` | SSR header, intro, popular-entry links and wiki link; card grid hydrates via PokéAPI. |
-| `dist/wiki.html` | `/wiki` | Full documentation rendered as static HTML. |
-| `dist/pokemon/<name>.html` | `/pokemon/<name>` | 62 curated entries from `POPULAR_POKEMON` (starters through Paldea, fan favourites and legendaries) rendered with full stats, abilities, moves and species panels. The pruned payload is embedded as `#__POKEMON_PREFETCH__`, so the client's first render shows the same content immediately and skips a duplicate API request. |
-| `dist/detail.html` | `/detail` (internal rewrite target) | SPA shell for the remaining ~1,290 Pokémon entries: generic indexable metadata, then the route hook writes the real title, canonical, JSON-LD and switches unknown slugs to `noindex`. Direct requests to `/detail` receive `X-Robots-Tag: noindex, follow`. |
+| `dist/home` + `dist/home.html` | `/home` | SSR header, intro, popular-entry links and wiki link; card grid hydrates via PokéAPI. `/home.html` 308-redirects to `/home`. |
+| `dist/wiki` + `dist/wiki.html` | `/wiki` | Full documentation rendered as static HTML. `/wiki.html` 308-redirects to `/wiki`. |
+| `dist/pokemon/<name>` + `dist/pokemon/<name>.html` | `/pokemon/<name>` | 62 curated entries from `POPULAR_POKEMON` (starters through Paldea, fan favourites and legendaries) rendered with full stats, abilities, moves and species panels. The pruned payload is embedded as `#__POKEMON_PREFETCH__`, so the client's first render shows the same content immediately and skips a duplicate API request. |
+| `dist/detail.html` | `/detail` and `/pokemon/*` (internal rewrite targets) | SPA shell for the remaining ~1,290 Pokémon entries: generic indexable metadata, then the route hook writes the real title, canonical, JSON-LD and switches unknown slugs to `noindex`. Direct requests to `/detail` or `/detail.html` receive `X-Robots-Tag: noindex, follow`. |
 | `dist/404.html` | unmatched paths | Real HTTP 404 with `noindex, follow` and no canonical. |
 
 ### Per-route metadata and JSON-LD
@@ -165,9 +165,10 @@ Each page emits a Schema.org `@graph` containing the `WebSite` (with alternate n
 
 The production site is deployed at **https://pokemon-wiki-rho.vercel.app**. To get it indexed as fast as possible:
 
-1. Verify the domain in [Google Search Console](https://search.google.com/search-console) and submit `https://pokemon-wiki-rho.vercel.app/sitemap.xml`.
-2. Verify it in [Bing Webmaster Tools](https://www.bing.com/webmasters) and submit the same sitemap (Bing's index also powers DuckDuckGo).
-3. Request indexing for `/home`, `/wiki` and a few key Pokémon pages; keep adding internal links/backlinks and fresh content.
+1. Verify the domain in [Google Search Console](https://search.google.com/search-console) using the HTML file method: `public/googled800d482789fd72e.html` (token `google-site-verification: googled800d482789fd72e.html`) is live at `https://pokemon-wiki-rho.vercel.app/googled800d482789fd72e.html` with HTTP 200. **Keep this file in `public/` permanently** — removing it can invalidate verification.
+2. Submit `https://pokemon-wiki-rho.vercel.app/sitemap.xml` in Search Console.
+3. Verify it in [Bing Webmaster Tools](https://www.bing.com/webmasters) and submit the same sitemap (Bing's index also powers DuckDuckGo).
+4. Request indexing for `/home`, `/wiki` and a few key Pokémon pages; keep adding internal links/backlinks and fresh content.
 
 Technical SEO can make the site crawlable, fast and unambiguous, but **no implementation can guarantee the #1 position** in Google or DuckDuckGo — rankings depend on competition, backlinks, domain history and freshness. A custom domain and sustained content/backlink work are the usual next steps.
 
@@ -227,6 +228,7 @@ pokemon/
 │   ├── favicon-32x32.png
 │   ├── favicon.ico
 │   ├── favicon.svg               # Flat Pokéball favicon
+│   ├── googled800d482789fd72e.html # Google Search Console verification (keep)
 │   ├── icon-192.png
 │   ├── icon-512.png
 │   ├── og-image.png              # 1200×630 Open Graph / Twitter card
@@ -322,7 +324,7 @@ With npm, the equivalent commands are `npm install`, `npm run dev`, `npm run lin
 bun run lint && bun run build
 ```
 
-`vite preview` serves the SPA from `dist/index.html`, which is fine for checking the app UI, but it does not reproduce Vercel's `cleanUrls`, rewrite or 404 rules. To inspect the prerendered HTML and routing exactly as deployed, run `bun run deploy:preview` and open the preview URL (or `curl` the files in `dist/`).
+`vite preview` serves the SPA from `dist/index.html`, which is fine for checking the app UI, but it does not reproduce Vercel's routing (clean URLs, rewrites, redirects or 404 rules). To inspect the prerendered HTML and routing exactly as deployed, run `bun run deploy:preview` and open the preview URL (or `curl` the files in `dist/`).
 
 Checklist:
 
@@ -352,16 +354,17 @@ bunx vercel project web-analytics enable pokemon-wiki --yes
 [`vercel.json`](vercel.json) configures:
 
 - `framework: vite`, `installCommand: bun install`, `buildCommand: bun run build`, `outputDirectory: dist`.
-- `cleanUrls: true` and `trailingSlash: false` — `home.html` serves at `/home`, `pokemon/bulbasaur.html` at `/pokemon/bulbasaur`, and `.html` requests 308 to the clean URL.
-- Rewrite `/pokemon/:path* → /detail` for the ~1,290 non-prerendered entries; static prerendered files take precedence over the rewrite.
+- `cleanUrls: false` and `trailingSlash: false` — the prerenderer writes both `name.html` and extensionless `name` copies, so `/home`, `/wiki` and `/pokemon/<name>` are served directly from real files with `Content-Type: text/html`. Keeping `cleanUrls` off is deliberate: with it on, Vercel 308-redirects every `.html` path, which would break Google's exact-file Search Console verification. Explicit 308 redirects send `/home.html → /home` and `/wiki.html → /wiki`.
+- Rewrites `/detail → /detail.html` and `/pokemon/:path* → /detail.html` for the ~1,290 non-prerendered entries; static extensionless prerendered files take precedence over the rewrite.
 - `dist/404.html` for unmatched routes with an HTTP 404 status.
-- Headers: one-year immutable caching for `/assets/*` and `/fonts/*`, 7-day stale-while-revalidate for `/og-image.png`, `X-Robots-Tag: noindex` on direct `/detail` requests, and `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options` and `Permissions-Policy` on all responses.
+- Headers: one-year immutable caching for `/assets/*` and `/fonts/*`, 7-day stale-while-revalidate for `/og-image.png`, `Content-Type: text/html; charset=utf-8` for the extensionless HTML pages, `X-Robots-Tag: noindex` on direct `/detail` and `/detail.html` requests, and `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options` and `Permissions-Policy` on all responses.
+- Google Search Console verification file (`public/googled800d482789fd72e.html`) is served at `/googled800d482789fd72e.html` with HTTP 200 and must remain in the repository.
 
 [`.vercelignore`](.vercelignore) keeps `docs/`, `dist/` and `dist-ssr/` out of CLI uploads (the build runs on Vercel). Linking also creates `.env.local` (containing a local `VERCEL_OIDC_TOKEN`), which is already covered by `.gitignore`.
 
 ### Other static hosts
 
-The app uses `BrowserRouter`, so on hosts other than Vercel configure a history fallback to `/index.html` (or to `/detail` for `/pokemon/*`), serve `home.html`, `wiki.html`, `404.html` and `pokemon/*.html` as static files, and keep the `.html` extensions or add clean-URL rewriting. The production bundle is emitted to `dist/`.
+The app uses `BrowserRouter`, so on hosts other than Vercel configure a history fallback to `/index.html` (or to `/detail.html` for `/pokemon/*`), serve the extensionless `home`, `wiki`, `pokemon/*` files (with `Content-Type: text/html`) plus `404.html` and `detail.html`, and keep the `.html` variants accessible if you use those hosts' clean-URL features. The production bundle is emitted to `dist/`.
 
 ## Author & copyright
 

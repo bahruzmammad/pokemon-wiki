@@ -14,13 +14,6 @@ export default defineConfig([
     },
   },
   {
-    // Vercel Edge Middleware runs in a Web-standard edge runtime.
-    files: ['middleware.js'],
-    languageOptions: {
-      globals: globals.browser,
-    },
-  },
-  {
     files: ['src/**/*.{js,jsx}'],
     extends: [
       js.configs.recommended,

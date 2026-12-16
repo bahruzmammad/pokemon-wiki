@@ -4,12 +4,28 @@
   "installCommand": "bun install",
   "buildCommand": "bun run build",
   "outputDirectory": "dist",
-  "cleanUrls": true,
+  "cleanUrls": false,
   "trailingSlash": false,
+  "redirects": [
+    {
+      "source": "/home.html",
+      "destination": "/home",
+      "statusCode": 308
+    },
+    {
+      "source": "/wiki.html",
+      "destination": "/wiki",
+      "statusCode": 308
+    }
+  ],
   "rewrites": [
     {
+      "source": "/detail",
+      "destination": "/detail.html"
+    },
+    {
       "source": "/pokemon/:path*",
-      "destination": "/detail"
+      "destination": "/detail.html"
     }
   ],
   "headers": [
@@ -32,7 +48,43 @@
       ]
     },
     {
+      "source": "/home",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "text/html; charset=utf-8"
+        }
+      ]
+    },
+    {
+      "source": "/wiki",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "text/html; charset=utf-8"
+        }
+      ]
+    },
+    {
+      "source": "/pokemon/:path*",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "text/html; charset=utf-8"
+        }
+      ]
+    },
+    {
       "source": "/detail",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, follow"
+        }
+      ]
+    },
+    {
+      "source": "/detail.html",
       "headers": [
         {
           "key": "X-Robots-Tag",

@@ -6,13 +6,14 @@
 // title/description/canonical/OG/Twitter tags and JSON-LD, so search engines
 // that do not execute JavaScript still receive complete, indexable content.
 //
-// Output layout (served by Vercel with cleanUrls enabled):
-//   dist/home.html                 -> /home
-//   dist/wiki.html                 -> /wiki
-//   dist/404.html                  -> unmatched paths (HTTP 404)
-//   dist/pokemon/<name>.html       -> /pokemon/<name> (prerendered entries)
-//   dist/detail.html               -> SPA fallback for remaining Pokémon routes
-//   dist/index.html                -> / (client redirects to /home)
+// Output layout (Vercel cleanUrls is off so the Google verification .html file
+// is served with HTTP 200; clean URLs are therefore real extensionless copies):
+//   dist/home + dist/home.html                 -> /home
+//   dist/wiki + dist/wiki.html                 -> /wiki
+//   dist/404.html                              -> unmatched paths (HTTP 404)
+//   dist/pokemon/<name> (+ .html)              -> /pokemon/<name> (prerendered)
+//   dist/detail.html                           -> SPA fallback for other Pokémon
+//   dist/index.html                            -> / (client redirects to /home)
 
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -266,7 +267,7 @@ async function prerenderPokemon(slug) {
     })
 
     await mkdir(path.join(distDir, 'pokemon'), { recursive: true })
-    await writeFile(path.join(distDir, 'pokemon', `${slug}.html`), doc, 'utf8')
+    await writePage(path.join(distDir, 'pokemon', slug), doc)
     return true
   } catch (error) {
     console.warn(`[prerender] skipped /pokemon/${slug}: ${error.message}`)
@@ -275,6 +276,14 @@ async function prerenderPokemon(slug) {
 }
 
 // Run async workers with a fixed concurrency so PokéAPI is not flooded.
+// Write both `<name>.html` and the extensionless `<name>` copy. Vercel serves
+// the extensionless file directly at the clean URL while the .html variant
+// remains available for other hosts and direct file inspection.
+async function writePage(basePath, doc) {
+  await writeFile(`${basePath}.html`, doc, 'utf8')
+  await writeFile(basePath, doc, 'utf8')
+}
+
 async function mapLimit(items, limit, worker) {
   const results = new Array(items.length)
   let nextIndex = 0
@@ -304,15 +313,14 @@ async function main() {
     aboutName: 'Pokémon National Pokédex',
   }
   const home = render('/home')
-  await writeFile(
-    path.join(distDir, 'home.html'),
+  await writePage(
+    path.join(distDir, 'home'),
     buildDocument(template, {
       html: home.html,
       styles: home.styles,
       meta: buildMetaFor(homeInput),
       jsonLd: buildStructuredData(homeInput),
     }),
-    'utf8',
   )
 
   // /wiki — fully static documentation, the strongest indexable content.
@@ -324,15 +332,14 @@ async function main() {
     aboutName: 'PokéAPI and the Pokémon Wiki',
   }
   const wiki = render('/wiki')
-  await writeFile(
-    path.join(distDir, 'wiki.html'),
+  await writePage(
+    path.join(distDir, 'wiki'),
     buildDocument(template, {
       html: wiki.html,
       styles: wiki.styles,
       meta: buildMetaFor(wikiInput),
       jsonLd: buildStructuredData(wikiInput),
     }),
-    'utf8',
   )
 
   // 404 — Vercel serves this file with a real HTTP 404 status.
@@ -382,7 +389,7 @@ async function main() {
   const renderedPokemon = flags.filter(Boolean).length
 
   console.log(
-    `[prerender] wrote home.html, wiki.html, 404.html, detail.html and ${renderedPokemon}/${POPULAR_POKEMON.length} Pokémon pages`,
+    `[prerender] wrote /home, /wiki, 404.html, detail.html and ${renderedPokemon}/${POPULAR_POKEMON.length} Pokémon pages (extensionless + .html copies)`,
   )
 }
 
